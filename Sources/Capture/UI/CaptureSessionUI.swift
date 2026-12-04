@@ -104,8 +104,8 @@ final class CaptureSessionUI {
                 }
                 self?.showResult(for: capture, title: "Translation → \(target)", model: model,
                                  stream: stream, openChat: openChat)
-            }, fallback: { [weak self] in
-                self?.showResult(for: capture, title: "Translation → \(target) · No text found; using image",
+            }, fallback: { [weak self] reason in
+                self?.showResult(for: capture, title: "Translation → \(target) · \(reason.rawValue)",
                                  model: model, stream: Translator(settings: settings).translate(from: capture),
                                  openChat: openChat)
             })

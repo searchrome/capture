@@ -108,6 +108,10 @@ chat completions, streaming SSE).
 - An AI request with no saved API key opens Settings automatically, focuses the key field,
   and explains that the key is required. Saving a nonempty key clears the notice; the user
   can then retry the action. On-device OCR and direct document reading do not trigger this flow.
+- Local recognition is serialized across selections and on-device OCR. Dismissing a selection
+  cancels its underlying Vision request. If recognition for an active in-place translation fails,
+  use image-based translation in a result panel with an explanatory header. A cancelled selection
+  must never start this fallback or send its image to the model.
 
 ## AI Chat
 

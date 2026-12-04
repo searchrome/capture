@@ -22,7 +22,7 @@ jobs:
         run: swift --version
       - name: Build debug
         run: swift build
-      - name: Test missing API key handling
+      - name: Run regression tests
         run: swift test
       - name: Build and verify release app
         env:

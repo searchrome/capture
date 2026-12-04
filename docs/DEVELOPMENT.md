@@ -46,7 +46,9 @@ before sharing it. These debug flags are compiled out of release builds.
 ## Validation
 
 Run `swift build` and `scripts/build-app.sh release` to check both configurations, bundle
-assembly, and local signature. Run `swift test` for missing-key regression tests, which use
-injected key reads and reject network requests. GitHub Actions runs these checks without
+assembly, and local signature. Run `swift test` for missing-key, translation fallback,
+and cancellation tests. Recognition tests use synthetic text images and accept the explicit
+image-translation fallback if the system recognizer fails. Missing-key tests use injected
+key reads and reject network requests. GitHub Actions runs these checks without
 a key or GUI permissions. Manual UI, permission, multi-monitor, and
 provider checks remain necessary for changes affecting those features.

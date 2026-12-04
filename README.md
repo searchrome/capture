@@ -106,7 +106,7 @@ another Capture shortcut. Menu commands remain available if shortcut registratio
 | On-device Image → Text | Screen Recording | None; Apple Vision processes the image locally |
 | Read Active Document Text | Accessibility | None; reads locally using Accessibility or PDFKit |
 | LLM Image → Text / panel translation | Screen Recording | Selected image and prompt to OpenRouter |
-| In-place translation | Screen Recording | Locally recognized text to OpenRouter; falls back to image translation if no text is found |
+| In-place translation | Screen Recording | Locally recognized text to OpenRouter; falls back to image translation if recognition fails or no text is found |
 | AI Chat and agent | Screen Recording; Accessibility for input | Selection images, chat, tool results, and screen/app context to OpenRouter |
 
 Settings fetches the model catalog from OpenRouter, and **Test** makes an authenticated key
@@ -130,6 +130,8 @@ individual approval.
   scanned PDFs may have no text layer. Use area capture and Image → Text instead.
 - **AI request fails:** check the saved key, account access, and selected model. Refresh the model
   list in Settings or enter another compatible model ID.
+- **Local text recognition fails during translation:** Capture uses image-based translation in
+  a result panel instead. Its header explains why the in-place overlay was unavailable.
 - **API key is empty:** trying an AI feature opens Settings and focuses the key field with
   an explanation. Add your key, then retry the action. On-device OCR and document reading
   continue to work without a key.

@@ -30,15 +30,12 @@ struct InPlaceTranslator {
     func layout(for capture: CaptureResult) async throws -> InPlaceLayout {
         let ratios = Self.fontRatios
         let descenders = Self.descenders
-        let task = Task.detached { () throws -> InPlaceLayout in
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
-            request.automaticallyDetectsLanguage = true
-            try VNImageRequestHandler(cgImage: capture.image).perform([request])
+        let task = Task.detached { () async throws -> InPlaceLayout in
+            try Task.checkCancellation()
+            let observations = try await TextRecognizer.shared.recognize(capture.image)
             try Task.checkCancellation()
 
-            let lines: [(text: String, rect: CGRect, estimatedFontSize: CGFloat)] = (request.results ?? []).compactMap { observation in
+            let lines: [(text: String, rect: CGRect, estimatedFontSize: CGFloat)] = observations.compactMap { observation in
                 guard let text = observation.topCandidates(1).first?.string, !text.isEmpty else {
                     return nil
                 }

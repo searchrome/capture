@@ -22,7 +22,7 @@ final class TranslationOverlay {
     private let settings: AppSettings
     private let openSettings: () -> Void
     private let openText: (String) -> Void
-    private let fallback: () -> Void
+    private let fallback: (TranslationLayoutResult.FallbackReason) -> Void
     private var overlay: FloatingPanel?
     private var pill: FloatingPanel?
     private var task: Task<Void, Never>?
@@ -33,7 +33,7 @@ final class TranslationOverlay {
         settings: AppSettings,
         openSettings: @escaping () -> Void,
         openText: @escaping (String) -> Void,
-        fallback: @escaping () -> Void
+        fallback: @escaping (TranslationLayoutResult.FallbackReason) -> Void
     ) {
         self.capture = capture
         self.settings = settings
@@ -97,11 +97,17 @@ final class TranslationOverlay {
             guard let self else { return }
             do {
                 let translator = InPlaceTranslator(settings: self.settings)
-                let layout = try await translator.layout(for: self.capture)
+                let result = try await TranslationLayoutResult.load {
+                    try await translator.layout(for: self.capture)
+                }
                 try Task.checkCancellation()
-                guard !layout.blocks.isEmpty else {
+                let layout: InPlaceLayout
+                switch result {
+                case .overlay(let recognized):
+                    layout = recognized
+                case .imageFallback(let reason):
                     self.close()
-                    self.fallback()
+                    self.fallback(reason)
                     return
                 }
                 self.state.blocks = layout.blocks
