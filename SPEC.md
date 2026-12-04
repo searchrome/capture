@@ -87,8 +87,10 @@ chat completions, streaming SSE).
 
 ## Image → Text and Translate
 
+- **Local Text** in the capture bar runs on-device OCR on the selected region, including images
+  and scanned PDFs, regardless of the configured Image → Text engine. It makes no AI request.
 - Engine setting for Image→Text: **LLM (OpenRouter)** (default) or **On-device (Apple Vision)**
-  (`VNRecognizeTextRequest`, accurate level, language correction on, automatic language detection).
+  (`VNRecognizeTextRequest`, accurate level, language correction off, automatic language detection).
   Translate always uses the LLM.
 - LLM prompts (system):
   - OCR: "You are an OCR engine. Transcribe all text in the image exactly as written, preserving
@@ -176,6 +178,9 @@ SwiftUI `Form`, opened from the menu bar or the action bar:
 - Targets the frontmost external app’s focused window. Reads a local PDF’s text layer with
   PDFKit when its file URL is exposed; otherwise reads document text exposed by Accessibility.
   This makes no network or AI request and does not take a screenshot.
+- Prefer selected text exposed by the focused element or its containing browser web area.
+  Return the source characters as provided, including case, punctuation, and whitespace.
+  When no selection is exposed, use the existing document reader.
 - Accessibility text may include only the portion the source app exposes. Traversal runs off
   the main actor with time/depth/node limits, cancellation, and secure-field exclusion.
   Partial reads are explicitly labelled and are not automatically copied.

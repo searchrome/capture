@@ -11,15 +11,17 @@ final class CaptureSessionUI {
     private var chatPanel: ChatPanel?
     private var hiddenForSettings: [NSWindow]?
     private let extractText: () -> Void
+    private let extractLocalText: () -> Void
     private let translate: () -> Void
     private let openChat: () -> Void
     private let openSettings: () -> Void
 
     init(
-        extractText: @escaping () -> Void, translate: @escaping () -> Void,
+        extractText: @escaping () -> Void, extractLocalText: @escaping () -> Void, translate: @escaping () -> Void,
         openChat: @escaping () -> Void, openSettings: @escaping () -> Void
     ) {
         self.extractText = extractText
+        self.extractLocalText = extractLocalText
         self.translate = translate
         self.openChat = openChat
         self.openSettings = openSettings
@@ -33,7 +35,7 @@ final class CaptureSessionUI {
         else { return }
         let highlight = SelectionHighlight(selection: capture.rect)
         let content = ActionBar(
-            settings: .shared, extractText: extractText, translate: translate,
+            settings: .shared, extractText: extractText, extractLocalText: extractLocalText, translate: translate,
             openChat: openChat, openSettings: openSettings,
             close: { [weak self] in self?.dismiss() })
         let bar = FloatingPanel(

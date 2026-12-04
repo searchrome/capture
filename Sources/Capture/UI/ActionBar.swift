@@ -5,12 +5,13 @@ import SwiftUI
 struct ActionBar: View {
     @ObservedObject var settings: AppSettings
     let extractText: () -> Void
+    let extractLocalText: () -> Void
     let translate: () -> Void
     let openChat: () -> Void
     let openSettings: () -> Void
     let close: () -> Void
 
-    static let size = CGSize(width: 284, height: 36)
+    static let size = CGSize(width: 360, height: 36)
 
     private static let languageCodes = [
         "English": "EN", "Turkish": "TR", "German": "DE", "French": "FR",
@@ -25,6 +26,14 @@ struct ActionBar: View {
     var body: some View {
         HStack(spacing: 4) {
             iconButton("Image → Text", symbol: "text.viewfinder", action: extractText)
+            Button(action: extractLocalText) {
+                Text("Local Text")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 72, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Read text on this Mac without uploading the selection")
             iconButton("Translate", symbol: "translate", action: translate)
             Menu {
                 Picker("Target language", selection: $settings.targetLanguage) {

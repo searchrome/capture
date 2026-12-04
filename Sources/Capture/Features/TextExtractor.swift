@@ -5,15 +5,16 @@ import Vision
 struct TextExtractor {
     let settings: AppSettings
 
-    func extract(from capture: CaptureResult) -> AsyncThrowingStream<String, Error> {
-        if settings.ocrEngine == .llm {
-            return ImageTextRequest.stream(capture: capture, settings: settings, prompt: "You are an OCR engine. Transcribe all text in the image exactly as written, preserving line breaks and reading order. Output only the text, no commentary. If there is no text, output nothing.")
+    func extract(from capture: CaptureResult, engine: AppSettings.OCREngine) -> AsyncThrowingStream<String, Error> {
+        if engine == .llm {
+            return ImageTextRequest.stream(capture: capture, settings: settings, prompt: "Transcribe the visible text exactly as written. Preserve case, punctuation, and line breaks in codes, tokens, and URLs. Do not autocorrect, complete, or add characters. Output only the transcription. If there is no text, output nothing.")
         }
         return AsyncThrowingStream { continuation in
             let task = Task.detached {
                 do {
                     try Task.checkCancellation()
-                    let observations = try await TextRecognizer.shared.recognize(capture.image)
+                    let observations = try await TextRecognizer.shared.recognize(
+                        capture.image, usesLanguageCorrection: false)
                     try Task.checkCancellation()
                     // Vision coordinates have their origin at the lower left. Group overlapping
                     // boxes into rows, then read each row from left to right.

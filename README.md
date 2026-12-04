@@ -11,7 +11,7 @@ Built with SwiftUI and AppKit. No third-party dependencies. [Free for noncommerc
 - **Translate:** show translations over the selection or in an editable result panel.
 - **AI Chat:** discuss a selection with streaming replies and fresh captures.
 - **Agent actions:** let the chat agent click, type, press keys, and scroll, with approval on by default.
-- **Read Active Document Text:** press **⌘⌥7** to read text exposed by the focused app or a local PDF's text layer, without a screenshot or AI request.
+- **Read Active Document Text:** highlight selectable text in a webpage or document, then press **⌘⌥7** to read the original characters exposed by the app. If no selection is exposed, Capture reads the active document. This runs locally without a screenshot or AI request.
 - Configurable shortcuts, target language, models, automatic copying, and launch at login.
 - Multi-display capture, including displays with different pixel densities.
 
@@ -128,6 +128,10 @@ individual approval.
   the permission applies to the same app location and signing identity you are using.
 - **Document text is missing or incomplete:** apps may expose only some text through Accessibility;
   scanned PDFs may have no text layer. Use area capture and Image → Text instead.
+- **Tokens and codes:** for selectable text in a webpage, PDF, or another app, highlight it and
+  press **⌘⌥7**. If the app does not expose the selection, use its Copy command. For images and
+  scanned PDFs, press **⌘⇧6**, select the area, and choose **Local Text** in the action bar.
+  This runs on your Mac without an API key. Check similar-looking characters before using the result.
 - **AI request fails:** check the saved key, account access, and selected model. Refresh the model
   list in Settings or enter another compatible model ID.
 - **Local text recognition fails during translation:** Capture uses image-based translation in
