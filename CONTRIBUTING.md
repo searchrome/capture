@@ -24,7 +24,7 @@ scripts/build-app.sh release
 git diff --check
 ```
 
-Automated tests cover missing API keys, repeated text recognition, translation fallback, and
+Automated tests cover missing API keys, repeated text recognition, translation placement, and
 cancellation without real keys, screen captures, or network requests.
 Manually exercise affected paths and record the
 results: capture/cancellation, display placement, local OCR, translation, chat cancellation,

@@ -33,7 +33,7 @@ struct DocumentTextReader {
            let url = URL(string: path), url.isFileURL, url.pathExtension.lowercased() == "pdf",
            let pdf = PDFDocument(url: url) {
             guard let text = pdf.string, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ReadError(message: "This PDF has no readable text layer. Choose Capture an area…, select the text, then click Local Text.")
+                throw ReadError(message: "This PDF has no readable text layer. Choose Capture an area…, select the text, then click Image → Text.")
             }
             return Output(text: text, isPartial: false)
         }

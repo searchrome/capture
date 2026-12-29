@@ -11,17 +11,15 @@ final class CaptureSessionUI {
     private var chatPanel: ChatPanel?
     private var hiddenForSettings: [NSWindow]?
     private let extractText: () -> Void
-    private let extractLocalText: () -> Void
     private let translate: () -> Void
     private let openChat: () -> Void
     private let openSettings: () -> Void
 
     init(
-        extractText: @escaping () -> Void, extractLocalText: @escaping () -> Void, translate: @escaping () -> Void,
+        extractText: @escaping () -> Void, translate: @escaping () -> Void,
         openChat: @escaping () -> Void, openSettings: @escaping () -> Void
     ) {
         self.extractText = extractText
-        self.extractLocalText = extractLocalText
         self.translate = translate
         self.openChat = openChat
         self.openSettings = openSettings
@@ -35,7 +33,7 @@ final class CaptureSessionUI {
         else { return }
         let highlight = SelectionHighlight(selection: capture.rect)
         let content = ActionBar(
-            settings: .shared, extractText: extractText, extractLocalText: extractLocalText, translate: translate,
+            settings: .shared, extractText: extractText, translate: translate,
             openChat: openChat, openSettings: openSettings,
             close: { [weak self] in self?.dismiss() })
         let bar = FloatingPanel(
@@ -87,6 +85,18 @@ final class CaptureSessionUI {
         hideNewWindowsForSettings()
     }
 
+    func showTextExtraction(
+        for capture: CaptureResult,
+        openChat: @escaping (String) -> Void
+    ) {
+        dismissTranslationOverlay()
+        if resultPanel == nil {
+            resultPanel = ResultPanel(settings: .shared, openSettings: openSettings, openChat: openChat)
+        }
+        resultPanel?.showTextExtraction(capture: capture, avoiding: chatPanel?.frame, using: AppSettings.shared.ocrEngine)
+        hideNewWindowsForSettings()
+    }
+
     func dismissTranslationOverlay() {
         translationOverlay?.close()
         translationOverlay = nil
@@ -98,7 +108,7 @@ final class CaptureSessionUI {
         resultPanel = nil
         let settings = AppSettings.shared
         let target = settings.targetLanguage
-        let model = settings.visionModel
+        let model = settings.activeVisionModel
         let overlay = TranslationOverlay(capture: capture, settings: settings, openSettings: openSettings,
             openText: { [weak self] text in
                 let stream = AsyncThrowingStream<String, Error> { continuation in
@@ -106,10 +116,6 @@ final class CaptureSessionUI {
                 }
                 self?.showResult(for: capture, title: "Translation → \(target)", model: model,
                                  stream: stream, openChat: openChat)
-            }, fallback: { [weak self] reason in
-                self?.showResult(for: capture, title: "Translation → \(target) · \(reason.rawValue)",
-                                 model: model, stream: Translator(settings: settings).translate(from: capture),
-                                 openChat: openChat)
             })
         translationOverlay = overlay
         overlay.show()

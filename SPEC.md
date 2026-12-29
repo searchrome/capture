@@ -12,8 +12,11 @@ and a small floating action bar appears next to the selection with:
 5. **Settings** — opens the Settings window.
 6. **Close** — dismisses the bar.
 
-All LLM calls go through **OpenRouter** (`https://openrouter.ai/api/v1`, OpenAI-compatible
-chat completions, streaming SSE).
+LLM calls use **CookThisApp AI Credits** by default. The collapsed **Developer** section
+can switch all AI features to OpenRouter. Credentials are stored separately in Keychain.
+CookThisApp uses the app’s configured feature key as the model and accepts a buyer bearer token.
+Use desktop browser authorization with a loopback callback, state verification, and PKCE.
+Settings supports cancellation, balance checks, top-ups, and a manual token fallback.
 
 ## Platform and build
 
@@ -41,7 +44,7 @@ chat completions, streaming SSE).
 | Settings | `Settings/AppSettings.swift`, `Settings/Keychain.swift`, `Settings/SettingsView.swift` | `ObservableObject` backed by `UserDefaults`; API key only in Keychain. |
 | Capture | `Capture/ScreenCapturer.swift`, `Capture/SelectionOverlay.swift`, `Capture/CaptureResult.swift` | ScreenCaptureKit freeze-frame + overlay selection. |
 | Action bar | `UI/ActionBar.swift`, `UI/SelectionHighlight.swift` | Non-activating floating `NSPanel`s. |
-| LLM | `LLM/OpenRouterClient.swift`, `LLM/ChatTypes.swift`, `LLM/ModelCatalog.swift` | URLSession async streaming. |
+| LLM | `LLM/LLMClient.swift`, `LLM/ChatTypes.swift`, `LLM/ModelCatalog.swift` | URLSession async streaming. |
 | Features | `Features/TextExtractor.swift`, `Features/Translator.swift`, `UI/ResultPanel.swift` | |
 | Chat/agent | `Chat/ChatSession.swift`, `Chat/ChatPanel.swift`, `Agent/AgentTools.swift`, `Agent/InputSynthesizer.swift` | |
 
@@ -87,11 +90,18 @@ chat completions, streaming SSE).
 
 ## Image → Text and Translate
 
-- **Local Text** in the capture bar runs on-device OCR on the selected region, including images
-  and scanned PDFs, regardless of the configured Image → Text engine. It makes no AI request.
-- Engine setting for Image→Text: **LLM (OpenRouter)** (default) or **On-device (Apple Vision)**
-  (`VNRecognizeTextRequest`, accurate level, language correction off, automatic language detection).
-  Translate always uses the LLM.
+- The single **Image → Text** action starts with the active AI provider by default. Choose
+  **On-device OCR** in Settings to start locally. OCR uses accurate Vision with language
+  correction off in a fresh helper and tries macOS Live Text if Vision fails.
+- **Prefer faster on-device OCR** is off by default. When enabled, try Vision’s fast mode
+  first, and use the accurate local path if fast mode fails or returns no text.
+- The result panel shows the active method and offers **Use OCR** or **Use AI** during and
+  after processing. Switching cancels the previous request and starts the chosen method on
+  the same capture. The panel replaces the displayed text with the new result. If the AI
+  provider needs setup, show **Open Settings** in the panel so switching remains available.
+- Translate uses the active AI provider. In the default overlay mode, it sends the image
+  and requests translated text with positions in the selection. Use those positions to
+  draw translations over the original lines. This path does not use local OCR.
 - LLM prompts (system):
   - OCR: "You are an OCR engine. Transcribe all text in the image exactly as written, preserving
     line breaks and reading order. Output only the text, no commentary. If there is no text,
@@ -107,13 +117,11 @@ chat completions, streaming SSE).
   `autoCopy` (default true) copy to the clipboard and show "Copied" briefly.
 - Errors (no API key, HTTP errors, network) show inline in the panel with a "Open Settings" button
   when the key is missing.
-- An AI request with no saved API key opens Settings automatically, focuses the key field,
-  and explains that the key is required. Saving a nonempty key clears the notice; the user
-  can then retry the action. On-device OCR and direct document reading do not trigger this flow.
-- Local recognition is serialized across selections and on-device OCR. Dismissing a selection
-  cancels its underlying Vision request. If recognition for an active in-place translation fails,
-  use image-based translation in a result panel with an explanatory header. A cancelled selection
-  must never start this fallback or send its image to the model.
+- For chat and translation, an AI request with no credential opens Settings automatically for the active provider.
+  After connecting or saving a key, the user can retry the action. On-device OCR and direct document reading do not trigger this flow.
+- If the provider cannot locate text or return usable positions, show the error beside the
+  selection. The result panel opens only when requested, such as when the user chooses
+  **Open as text** or selects panel mode in Settings.
 
 ## AI Chat
 

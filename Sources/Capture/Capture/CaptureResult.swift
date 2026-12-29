@@ -7,7 +7,7 @@ struct CaptureResult {
     let displayID: CGDirectDisplayID
     let scale: CGFloat
 
-    func llmImage(maxSide: Int) -> (png: Data, size: CGSize) {
+    func llmImage(maxSide: Int, compressed: Bool = false) -> (data: Data, size: CGSize) {
         precondition(maxSide >= 1)
         let longestSide = CGFloat(max(image.width, image.height))
         let factor = min(1, CGFloat(maxSide) / longestSide)
@@ -29,10 +29,52 @@ struct CaptureResult {
             }
             output = resized
         }
-        guard let png = NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:]) else {
+        let bitmap = NSBitmapImageRep(cgImage: output)
+        let data = compressed ? bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.8])
+            : bitmap.representation(using: .png, properties: [:])
+        guard let data else {
             preconditionFailure("Unable to encode capture as PNG")
         }
-        return (png, CGSize(width: width, height: height))
+        return (data, CGSize(width: width, height: height))
+    }
+
+    /// Pads the capture at the top-left of a 1:1 square canvas so vision models that normalize
+    /// 0–1000 coordinates to a square grid cannot compress y on wide selections (or x on tall ones).
+    func squareLLMImage(maxSide: Int, compressed: Bool = false) -> (data: Data, contentRatio: CGSize) {
+        precondition(maxSide >= 1)
+        let longestSide = CGFloat(max(image.width, image.height))
+        let factor = min(1, CGFloat(maxSide) / longestSide)
+        let contentWidth = max(1, Int((CGFloat(image.width) * factor).rounded(.down)))
+        let contentHeight = max(1, Int((CGFloat(image.height) * factor).rounded(.down)))
+        let squareSide = max(contentWidth, contentHeight)
+
+        guard let context = CGContext(
+            data: nil, width: squareSide, height: squareSide, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { preconditionFailure("Unable to allocate square capture") }
+        context.setFillColor(red: 0.16, green: 0.16, blue: 0.18, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: squareSide, height: squareSide))
+        context.interpolationQuality = .high
+        // CGContext origin is bottom-left; draw at top-left of the exported image.
+        context.draw(
+            image,
+            in: CGRect(x: 0, y: squareSide - contentHeight, width: contentWidth, height: contentHeight)
+        )
+        guard let squared = context.makeImage() else {
+            preconditionFailure("Unable to render square capture")
+        }
+        let bitmap = NSBitmapImageRep(cgImage: squared)
+        let data = compressed ? bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85])
+            : bitmap.representation(using: .png, properties: [:])
+        guard let data else {
+            preconditionFailure("Unable to encode square capture")
+        }
+        let ratio = CGSize(
+            width: CGFloat(contentWidth) / CGFloat(squareSide),
+            height: CGFloat(contentHeight) / CGFloat(squareSide)
+        )
+        return (data, ratio)
     }
 
     /// `pixel` uses the sent image's top-left origin; `sentImageSize` is returned by llmImage.

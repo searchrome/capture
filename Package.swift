@@ -13,6 +13,7 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("Vision"),
+                .linkedFramework("VisionKit"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("Security")
             ]

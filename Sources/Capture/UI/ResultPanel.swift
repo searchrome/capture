@@ -10,12 +10,14 @@ private final class ResultState: ObservableObject {
     @Published var error: String?
     @Published var missingKey = false
     @Published var copied = false
+    @Published var textMethod: AppSettings.OCREngine?
 }
 
 @MainActor
 final class ResultPanel: NSObject, NSWindowDelegate {
     private let state = ResultState()
     private var panel: FloatingPanel?
+    private var switchTextMethod: (() -> Void)?
     private var streamTask: Task<Void, Never>?
     private var copiedTask: Task<Void, Never>?
     private let settings: AppSettings
@@ -40,6 +42,27 @@ final class ResultPanel: NSObject, NSWindowDelegate {
 
     func show(rect: CGRect, displayID: CGDirectDisplayID, avoiding: CGRect? = nil, title: String, model: String,
               stream: AsyncThrowingStream<String, Error>) {
+        switchTextMethod = nil
+        state.textMethod = nil
+        show(rect: rect, displayID: displayID, avoiding: avoiding, title: title, model: model,
+             stream: stream, update: TextExtractionUpdate.text)
+    }
+
+    func showTextExtraction(capture: CaptureResult, avoiding: CGRect?,
+                            using engine: AppSettings.OCREngine) {
+        streamTask?.cancel()
+        state.textMethod = engine
+        switchTextMethod = { [weak self] in
+            self?.showTextExtraction(capture: capture, avoiding: avoiding, using: engine.other)
+        }
+        let updates = TextExtractor(settings: settings).extract(from: capture, using: engine)
+        show(rect: capture.rect, displayID: capture.displayID, avoiding: avoiding, title: "Text",
+             model: engine.workingStatus, stream: updates, update: { $0 })
+    }
+
+    private func show<Element>(rect: CGRect, displayID: CGDirectDisplayID, avoiding: CGRect?,
+                               title: String, model: String, stream: AsyncThrowingStream<Element, Error>,
+                               update: @escaping (Element) -> TextExtractionUpdate) {
         streamTask?.cancel()
         copiedTask?.cancel()
         state.title = title
@@ -52,7 +75,8 @@ final class ResultPanel: NSObject, NSWindowDelegate {
         if panel == nil {
             guard let screen = NSScreen.screens.first(where: { $0.captureDisplayID == displayID })
                 ?? FloatingPanel.screen(containing: rect) else { return }
-            let view = ResultPanelView(state: state, copy: { [weak self] in self?.copyResult() },
+            let view = ResultPanelView(state: state, switchMethod: { [weak self] in self?.switchTextMethod?() },
+                                       copy: { [weak self] in self?.copyResult() },
                                        chat: openChat == nil ? nil : { [weak self] in self?.chat() },
                                        settings: openSettings, captureArea: captureArea, close: { [weak self] in self?.close() })
             let window = FloatingPanel(frame: FloatingPanel.frameBeside(selection: rect, visibleFrame: screen.visibleFrame,
@@ -71,7 +95,10 @@ final class ResultPanel: NSObject, NSWindowDelegate {
             do {
                 for try await delta in stream {
                     try Task.checkCancellation()
-                    self.state.text += delta
+                    switch update(delta) {
+                    case .status(let status): self.state.model = status
+                    case .text(let text): self.state.text += text
+                    }
                 }
                 try Task.checkCancellation()
                 self.state.streaming = false
@@ -88,7 +115,8 @@ final class ResultPanel: NSObject, NSWindowDelegate {
                 guard !Task.isCancelled else { return }
                 self.state.streaming = false
                 self.state.error = error.localizedDescription
-                if case OpenRouterError.missingAPIKey = error { self.state.missingKey = true }
+                if let method = self.state.textMethod { self.state.model = method.displayName }
+                if let error = error as? LLMError, error.needsSettings { self.state.missingKey = true }
                 if error is Keychain.KeychainError { self.state.missingKey = true }
                 #if DEBUG
                 DebugSnapshots.writeText(error.localizedDescription, file: "result.txt")
@@ -110,6 +138,7 @@ final class ResultPanel: NSObject, NSWindowDelegate {
         streamTask?.cancel()
         streamTask = nil
         copiedTask?.cancel()
+        switchTextMethod = nil
         panel = nil
     }
 
@@ -130,6 +159,7 @@ final class ResultPanel: NSObject, NSWindowDelegate {
 @MainActor
 private struct ResultPanelView: View {
     @ObservedObject var state: ResultState
+    let switchMethod: () -> Void
     let copy: () -> Void
     let chat: (() -> Void)?
     let settings: () -> Void
@@ -143,6 +173,10 @@ private struct ResultPanelView: View {
                 Spacer()
                 Text(state.model).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if state.streaming { ProgressView().controlSize(.small) }
+                if let method = state.textMethod {
+                    Button(method.switchTitle, action: switchMethod)
+                        .help(method == .llm ? "Read the same selection on this Mac" : "Send the same selection to your AI provider")
+                }
             }
             TextEditor(text: $state.text)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

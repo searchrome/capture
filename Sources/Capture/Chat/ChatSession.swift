@@ -29,7 +29,7 @@ final class ChatSession: ObservableObject {
     private(set) var history: [ChatMessage] = []
     private(set) var currentTask: Task<Void, Never>?
     private let settings: AppSettings
-    private let client: OpenRouterClient
+    private let client: LLMClient?
     private let seed: String?
     private let marker = TargetMarker()
     private let synthesizer = InputSynthesizer()
@@ -42,7 +42,7 @@ final class ChatSession: ObservableObject {
     private enum Retry { case response, recapture }
     private var retryOperation: Retry?
 
-    init(capture: CaptureResult, seed: String?, settings: AppSettings, client: OpenRouterClient = OpenRouterClient()) {
+    init(capture: CaptureResult, seed: String?, settings: AppSettings, client: LLMClient? = nil) {
         self.capture = capture
         self.seed = seed?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.settings = settings
@@ -54,9 +54,11 @@ final class ChatSession: ObservableObject {
         stop()
         messages = []
         retryOperation = nil
-        let image = capture.llmImage(maxSide: max(1, settings.maxImageSide))
+        let compressed = !settings.useOpenRouter
+        let image = capture.llmImage(maxSide: max(1, settings.requestImageSide), compressed: compressed)
+        let mime = compressed ? "image/jpeg" : "image/png"
         sentImageSize = image.size
-        initialImage = .imageURL("data:image/png;base64,\(image.png.base64EncodedString())")
+        initialImage = .imageURL("data:\(mime);base64,\(image.data.base64EncodedString())")
         history = [ChatMessage(role: .system, content: .text(systemPrompt(imageSize: image.size)))]
     }
     func send(_ text: String) {
@@ -154,13 +156,15 @@ final class ChatSession: ObservableObject {
     private func startResponse() {
         isBusy = true
         let id = UUID()
+        let client = self.client ?? settings.aiClient()
+        let model = settings.activeChatModel
         operationID = id
         currentTask = Task { [weak self] in
             guard let self else { return }
             var state = ResponseState()
             do {
                 while true {
-                    guard let calls = try await streamTurn(operation: id) else { return }
+                    guard let calls = try await streamTurn(operation: id, client: client, model: model) else { return }
                     if calls.isEmpty { break }
                     let screenshot = try await runToolCalls(calls, state: &state)
                     try Task.checkCancellation()
@@ -205,13 +209,13 @@ final class ChatSession: ObservableObject {
     }
     #endif
 
-    private func streamTurn(operation id: UUID) async throws -> [ChatToolCall]? {
+    private func streamTurn(operation id: UUID, client: LLMClient, model: String) async throws -> [ChatToolCall]? {
         try Task.checkCancellation()
         guard operationID == id else { return nil }
         let message = Message(role: .assistant, text: "", isStreaming: true)
         messages.append(message)
         var calls: [Int: ToolCallDelta] = [:]
-        let request = ChatRequest(model: settings.chatModel, messages: history, tools: AgentTools.definitions)
+        let request = ChatRequest(model: model, messages: history, tools: AgentTools.definitions)
         for try await event in client.stream(request) {
             try Task.checkCancellation()
             guard operationID == id else { return nil }
@@ -341,13 +345,15 @@ final class ChatSession: ObservableObject {
         try await ScreenCapturer().capture(rect: capture.rect, displayID: capture.displayID)
     }
     private func appendScreenshot(_ updated: CaptureResult, prefix: String, showThumbnail: Bool) {
-        let encoded = updated.llmImage(maxSide: max(1, settings.maxImageSide))
+        let compressed = !settings.useOpenRouter
+        let encoded = updated.llmImage(maxSide: max(1, settings.requestImageSide), compressed: compressed)
+        let mime = compressed ? "image/jpeg" : "image/png"
         sentImageSize = encoded.size
         let text = "\(prefix) Size \(Int(encoded.size.width))×\(Int(encoded.size.height)) px."
         history.append(
             ChatMessage(
                 role: .user,
-                content: .parts([.text(text), .imageURL("data:image/png;base64,\(encoded.png.base64EncodedString())")]))
+                content: .parts([.text(text), .imageURL("data:\(mime);base64,\(encoded.data.base64EncodedString())")]))
         )
         trimImages()
         if showThumbnail {

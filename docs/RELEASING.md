@@ -33,3 +33,11 @@
 
 Source publication and notarized binary distribution are separate steps. This repository
 does not automatically publish releases or upload artifacts.
+
+## CookThisApp AI Credits setup
+
+Enable AI Credits for Capture in CookThisApp and configure a feature with an image- and
+tool-capable model. `CookThisAppSlug` in `Resources/Info.plist` identifies the Capture listing.
+Set `CookThisAppFeature` if the feature key differs from `default`. For local testing, both
+values can be set under Developer in Capture Settings. Verify browser approval, reconnect,
+balance, image OCR, translation, and chat on a test account before shipping.

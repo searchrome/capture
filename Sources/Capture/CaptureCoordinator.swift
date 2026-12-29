@@ -11,7 +11,6 @@ final class CaptureCoordinator {
     var openSettings: () -> Void = {}
     private lazy var sessionUI = CaptureSessionUI(
         extractText: { [weak self] in self?.extractText() },
-        extractLocalText: { [weak self] in self?.extractText(engine: .onDevice) },
         translate: { [weak self] in self?.translate() },
         openChat: { [weak self] in self?.openChat() },
         openSettings: { [weak self] in self?.openSettings() }
@@ -117,14 +116,10 @@ final class CaptureCoordinator {
 
     func settingsDidClose() { sessionUI.restoreAfterSettings() }
 
-    func extractText(engine: AppSettings.OCREngine? = nil) {
+    func extractText() {
         guard let current else { return }
-        let settings = AppSettings.shared
-        let engine = engine ?? settings.ocrEngine
-        let model = engine == .onDevice ? "On-device" : settings.visionModel
-        sessionUI.showResult(for: current, title: "Text", model: model,
-                             stream: TextExtractor(settings: settings).extract(from: current, engine: engine),
-                             openChat: { [weak self] in self?.openChat(seed: $0) })
+        sessionUI.showTextExtraction(for: current,
+                                     openChat: { [weak self] in self?.openChat(seed: $0) })
     }
 
     func translate() {
@@ -136,7 +131,7 @@ final class CaptureCoordinator {
         }
         sessionUI.dismissTranslationOverlay()
         sessionUI.showResult(for: current, title: "Translation → \(settings.targetLanguage)",
-                             model: settings.visionModel,
+                             model: settings.activeVisionModel,
                              stream: Translator(settings: settings).translate(from: current),
                              openChat: { [weak self] in self?.openChat(seed: $0) })
     }

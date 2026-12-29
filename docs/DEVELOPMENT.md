@@ -35,7 +35,6 @@ open build/Capture.app --args -debugOpenSettings YES
 | `-debugCaptureRect "100,100,400,300"` | Capture a rectangle on the main display in global CG points |
 | `-debugAction ocr` / `translate` / `chat` | Run an action after debug capture |
 | `-debugChatMessage "Describe this selection"` | Send a message with the chat action |
-| `-debugFakeTranslation YES` | Use fake in-place translations for layout work |
 | `-debugSnapshotDir "/tmp/capture-debug"` | Write window snapshots, metadata, result/chat text |
 | `-debugQuitAfter 10` | Quit after the given number of seconds |
 
@@ -46,9 +45,9 @@ before sharing it. These debug flags are compiled out of release builds.
 ## Validation
 
 Run `swift build` and `scripts/build-app.sh release` to check both configurations, bundle
-assembly, and local signature. Run `swift test` for missing-key, translation fallback,
-and cancellation tests. Recognition tests use synthetic text images and accept the explicit
-image-translation fallback if the system recognizer fails. Missing-key tests use injected
+assembly, and local signature. Run `swift test` for missing-key, translation placement,
+and cancellation tests. Local recognition tests use synthetic text images. Overlay tests
+check the translation positions returned by the AI provider with synthetic responses. Missing-key tests use injected
 key reads and reject network requests. GitHub Actions runs these checks without
 a key or GUI permissions. Manual UI, permission, multi-monitor, and
 provider checks remain necessary for changes affecting those features.

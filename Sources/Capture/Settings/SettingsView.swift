@@ -9,6 +9,7 @@ struct SettingsView: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject private var catalog = ModelCatalog.shared
     @State private var apiKey = ""
+    @State private var developerExpanded = false
     @State private var keyLoaded = false
     @State private var savedKey = ""
     @State private var keySaveTask: Task<Void, Never>?
@@ -55,45 +56,29 @@ struct SettingsView: View {
                 Text("Document text requires Accessibility access. Capture area requires Screen Recording access.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section("OpenRouter") {
-                if settings.apiKeyRequired {
-                    Text("Your OpenRouter API key is empty. Add a key below to use AI chat, translation, or AI text extraction, then try the action again. On-device text extraction does not need a key.")
-                        .foregroundStyle(.red)
+            Section("CookThisApp AI Credits") {
+                CreditsSettingsView(settings: settings)
+            }
+            Section {
+                DisclosureGroup("Developer", isExpanded: $developerExpanded) {
+                    Toggle("Use OpenRouter instead of AI Credits", isOn: $settings.useOpenRouter)
+                    if settings.useOpenRouter { openRouterSettings }
+                    TextField("CookThisApp app slug", text: $settings.creditsSlug)
+                    TextField("CookThisApp feature key", text: $settings.creditsFeature)
                 }
-                HStack {
-                    SecureField("API key", text: $apiKey)
-                        .focused($apiKeyFocused)
-                        .onSubmit { saveKey() }
-                    Button(testingKey ? "Testing…" : "Test") { testKey() }
-                        .disabled(testingKey)
-                }
-                if !keyStatus.isEmpty { Text(keyStatus).foregroundStyle(.secondary).textSelection(.enabled) }
-                if keychainFailed {
-                    HStack {
-                        Button("Retry Keychain") { loadKey() }
-                        Button("Replace saved key…") { confirmingKeyReplacement = true }
-                            .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    Text("To replace an inaccessible entry, enter your API key above first.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                modelPicker("Vision model (OCR/translate)", selection: $settings.visionModel, search: $visionSearch)
-                modelPicker("Chat model", selection: $settings.chatModel, search: $chatSearch)
-                HStack {
-                    Button(loadingModels ? "Refreshing…" : "Refresh") { loadModels(refresh: true) }
-                        .disabled(loadingModels)
-                    if !catalogStatus.isEmpty { Text(catalogStatus).foregroundStyle(.secondary) }
-                }
-                Toggle("Disable reasoning for OCR/translate", isOn: $settings.disableReasoning)
             }
             Section("Text and translation") {
                 Picker("Target language", selection: $settings.targetLanguage) {
                     ForEach(AppSettings.languages, id: \.self) { Text($0).tag($0) }
                 }
-                Picker("Image → Text engine", selection: $settings.ocrEngine) {
-                    Text("LLM (OpenRouter)").tag(AppSettings.OCREngine.llm)
-                    Text("On-device (Apple Vision)").tag(AppSettings.OCREngine.onDevice)
+                Picker("Start Image → Text with", selection: $settings.ocrEngine) {
+                    Text("AI provider").tag(AppSettings.OCREngine.llm)
+                    Text("On-device OCR").tag(AppSettings.OCREngine.onDevice)
                 }
+                Text("Switch methods in the result window. AI sends the selection to your AI provider.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Prefer faster on-device OCR", isOn: $settings.preferFastOCR)
+                    .help("Fast OCR can misread codes, accents, and small text. Turn this off when accuracy matters.")
                 Picker("Show translation", selection: $settings.translationDisplay) {
                     Text("Over the selection").tag(AppSettings.TranslationDisplay.overlay)
                     Text("In a panel").tag(AppSettings.TranslationDisplay.panel)
@@ -121,14 +106,24 @@ struct SettingsView: View {
             Text("This removes Capture’s existing OpenRouter entry from Keychain and saves the key you entered. It does not revoke the old API key.")
         }
         .onAppear {
-            loadKey()
-            if settings.apiKeyRequired { apiKeyFocused = true }
+            if settings.useOpenRouter {
+                loadKey()
+                loadModels()
+            }
             updateStatus()
-            loadModels()
         }
         .onDisappear { stopRecording(); saveKey() }
         .onReceive(settings.$apiKeyRequired) { required in
-            if required { apiKeyFocused = true }
+            if required && settings.useOpenRouter {
+                developerExpanded = true
+                apiKeyFocused = true
+            }
+        }
+        .onChange(of: settings.useOpenRouter) { _, enabled in
+            if enabled {
+                loadKey()
+                loadModels()
+            }
         }
         .onChange(of: apiKey) { _, _ in
             guard keyLoaded || !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
@@ -143,6 +138,39 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { notification in
             if (notification.object as? NSWindow)?.contentView is NSHostingView<SettingsView> { stopRecording(); saveKey() }
         }
+    }
+
+    @ViewBuilder
+    private var openRouterSettings: some View {
+        if settings.apiKeyRequired {
+            Text("Your OpenRouter API key is empty. Add a key below to use AI chat, translation, or AI text extraction, then try the action again. On-device text extraction does not need a key.")
+                .foregroundStyle(.red)
+        }
+        HStack {
+            SecureField("API key", text: $apiKey)
+                .focused($apiKeyFocused)
+                .onSubmit { saveKey() }
+            Button(testingKey ? "Testing…" : "Test") { testKey() }
+                .disabled(testingKey)
+        }
+        if !keyStatus.isEmpty { Text(keyStatus).foregroundStyle(.secondary).textSelection(.enabled) }
+        if keychainFailed {
+            HStack {
+                Button("Retry Keychain") { loadKey() }
+                Button("Replace saved key…") { confirmingKeyReplacement = true }
+                    .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Text("To replace an inaccessible entry, enter your API key above first.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        modelPicker("Vision model (OCR/translate)", selection: $settings.visionModel, search: $visionSearch)
+        modelPicker("Chat model", selection: $settings.chatModel, search: $chatSearch)
+        HStack {
+            Button(loadingModels ? "Refreshing…" : "Refresh") { loadModels(refresh: true) }
+                .disabled(loadingModels)
+            if !catalogStatus.isEmpty { Text(catalogStatus).foregroundStyle(.secondary) }
+        }
+        Toggle("Disable reasoning for OCR/translate", isOn: $settings.disableReasoning)
     }
 
     private func modelPicker(_ title: String, selection: Binding<String>, search: Binding<String>) -> some View {
@@ -252,7 +280,7 @@ struct SettingsView: View {
         testingKey = true
         keyStatus = ""
         Task {
-            do { keyStatus = try await OpenRouterClient().testKey() }
+            do { keyStatus = try await LLMClient().testKey() }
             catch {
                 if error is Keychain.KeychainError { keychainFailed = true }
                 keyStatus = error.localizedDescription

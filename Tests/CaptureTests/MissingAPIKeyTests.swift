@@ -4,10 +4,26 @@ import XCTest
 @testable import Capture
 
 final class MissingAPIKeyTests: XCTestCase {
-    private func client(readKey: @escaping () throws -> String?) -> OpenRouterClient {
+    @MainActor
+    func testMissingCreditsTokenCanBeShownInline() async throws {
+        AppSettings.shared.apiKeyRequired = false
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RejectNetworkProtocol.self]
-        return OpenRouterClient(session: URLSession(configuration: configuration), readAPIKey: readKey)
+        let client = LLMClient(session: URLSession(configuration: configuration), credits: true, readAPIKey: { nil })
+        do {
+            let request = ChatRequest(model: "test-feature", messages: [])
+            for try await _ in client.stream(request, opensSettings: false) {}
+            XCTFail("Expected missing-token setup guidance")
+        } catch let error as LLMError {
+            XCTAssertTrue(error.needsSettings)
+            XCTAssertFalse(AppSettings.shared.apiKeyRequired)
+        }
+    }
+
+    private func client(readKey: @escaping () throws -> String?) -> LLMClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [RejectNetworkProtocol.self]
+        return LLMClient(session: URLSession(configuration: configuration), readAPIKey: readKey)
     }
 
     @MainActor
@@ -17,7 +33,7 @@ final class MissingAPIKeyTests: XCTestCase {
         do {
             for try await _ in client(readKey: { nil }).stream(ChatRequest(model: "test-model", messages: [])) {}
             XCTFail("Expected a missing-key error")
-        } catch OpenRouterError.missingAPIKey {
+        } catch LLMError.missingAPIKey {
             XCTAssertTrue(AppSettings.shared.apiKeyRequired)
         } catch {
             XCTFail("Unexpected error: \(error)")
@@ -31,7 +47,7 @@ final class MissingAPIKeyTests: XCTestCase {
         do {
             _ = try await client(readKey: { " \n\t " }).testKey()
             XCTFail("Expected a missing-key error")
-        } catch OpenRouterError.missingAPIKey {
+        } catch LLMError.missingAPIKey {
             XCTAssertTrue(AppSettings.shared.apiKeyRequired)
         } catch {
             XCTFail("Unexpected error: \(error)")

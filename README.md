@@ -7,7 +7,7 @@ Built with SwiftUI and AppKit. No third-party dependencies. [Free for noncommerc
 
 ## Features
 
-- **Image → Text:** extract text with Apple Vision on-device or an OpenRouter vision model.
+- **Image → Text:** extract text with Apple Vision on-device or the configured AI provider.
 - **Translate:** show translations over the selection or in an editable result panel.
 - **AI Chat:** discuss a selection with streaming replies and fresh captures.
 - **Agent actions:** let the chat agent click, type, press keys, and scroll, with approval on by default.
@@ -19,7 +19,7 @@ Built with SwiftUI and AppKit. No third-party dependencies. [Free for noncommerc
 
 - macOS 14 (Sonoma) or later.
 - Xcode 15.3+ or a compatible Swift 5.10+ toolchain and macOS SDK. The package uses Swift 5 language mode.
-- Your own OpenRouter API key for translation, chat, and LLM image-to-text. Local OCR and direct document reading do not need a key.
+- A CookThisApp AI Credits connection or your own OpenRouter key for AI features. Local OCR and direct document reading work without either.
 
 ## Install from a disk image
 
@@ -81,9 +81,11 @@ an installer. See [the release checklist](docs/RELEASING.md) before distributing
 ## First-run setup
 
 1. Open **Settings…** from Capture's menu bar icon.
-2. For local OCR, select **Image → Text engine → On-device (Apple Vision)**. For AI features,
-   enter your OpenRouter key and use **Test**. Select an image-capable model from the model
-   list or enter a model ID available to your account.
+2. For AI features, choose **Connect with CookThisApp**. To use your own OpenRouter key,
+   expand **Developer**, enable OpenRouter, then enter and test your key. **Image → Text**
+   starts with the active AI provider by default. Choose **Use OCR** in the result window
+   to switch immediately. Set **Start Image → Text with** to **On-device OCR** in Settings
+   if you want to start locally.
 3. Press **⌘⇧6**, grant Screen Recording access when prompted, and drag to select an area.
    The permission is under **System Settings → Privacy & Security → Screen & System Audio
    Recording** (called **Screen Recording** on some macOS versions). Reopen Capture if needed.
@@ -103,17 +105,17 @@ another Capture shortcut. Menu commands remain available if shortcut registratio
 
 | Feature | Permission | Data sent for the action |
 | --- | --- | --- |
-| On-device Image → Text | Screen Recording | None; Apple Vision processes the image locally |
+| Image → Text | Screen Recording | With AI, sends the selected image and prompt to the active AI provider. With OCR, processes the image locally. |
 | Read Active Document Text | Accessibility | None; reads locally using Accessibility or PDFKit |
-| LLM Image → Text / panel translation | Screen Recording | Selected image and prompt to OpenRouter |
-| In-place translation | Screen Recording | Locally recognized text to OpenRouter; falls back to image translation if recognition fails or no text is found |
-| AI Chat and agent | Screen Recording; Accessibility for input | Selection images, chat, tool results, and screen/app context to OpenRouter |
+| Panel translation | Screen Recording | Selected image and prompt to the active AI provider |
+| In-place translation | Screen Recording | Selected image and prompt to the active AI provider, which returns translations and their positions |
+| AI Chat and agent | Screen Recording; Accessibility for input | Selection images, chat, tool results, and screen/app context to the active AI provider |
 
-Settings fetches the model catalog from OpenRouter, and **Test** makes an authenticated key
-check. AI requests are processed through OpenRouter and its model providers; their data
-handling and any usage charges apply.
+AI requests use CookThisApp AI Credits by default. When OpenRouter is selected under Developer,
+Settings fetches its model catalog, and **Test** checks your key. Each service’s data handling
+and charges apply to requests routed through that service.
 
-The API key is stored in macOS Keychain; preferences are stored in UserDefaults. Captures
+The AI Credits token and OpenRouter key are stored separately in macOS Keychain; preferences are stored in UserDefaults. Captures
 and chat live in the app session. Debug builds can explicitly write screenshots and transcripts
 to disk when launched with a snapshot directory. Results can also enter the system clipboard.
 See [development notes](docs/DEVELOPMENT.md) before collecting debug output.
@@ -130,15 +132,16 @@ individual approval.
   scanned PDFs may have no text layer. Use area capture and Image → Text instead.
 - **Tokens and codes:** for selectable text in a webpage, PDF, or another app, highlight it and
   press **⌘⌥7**. If the app does not expose the selection, use its Copy command. For images and
-  scanned PDFs, press **⌘⇧6**, select the area, and choose **Local Text** in the action bar.
-  This runs on your Mac without an API key. Check similar-looking characters before using the result.
+  scanned PDFs, press **⌘⇧6**, select the area, and choose **Image → Text**. For sensitive
+  text, set **Start Image → Text with** to **On-device OCR** before capturing. Check
+  similar-looking characters before using the result.
 - **AI request fails:** check the saved key, account access, and selected model. Refresh the model
   list in Settings or enter another compatible model ID.
-- **Local text recognition fails during translation:** Capture uses image-based translation in
-  a result panel instead. Its header explains why the in-place overlay was unavailable.
-- **API key is empty:** trying an AI feature opens Settings and focuses the key field with
-  an explanation. Add your key, then retry the action. On-device OCR and document reading
-  continue to work without a key.
+- **AI can’t place a translation:** try a smaller selection with clear text. In overlay mode,
+  Capture reports placement errors beside the selection. To view translations as plain text,
+  choose **In a panel** in Settings.
+- **AI provider is disconnected:** use **Open Settings** or **Use OCR** in the Image → Text
+  result window. For other AI features, Capture opens Settings automatically.
 - **Keychain access fails:** unlock your login keychain in Keychain Access, then use **Retry
   Keychain** in Capture Settings. If an entry belongs to an older build, allow the current app
   access or enter your API key and choose **Replace saved key…**. A Keychain failure happens

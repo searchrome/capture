@@ -18,10 +18,10 @@ final class ModelCatalog: ObservableObject {
 
     func load(refresh: Bool = false) async throws {
         if loaded && !refresh { return }
-        let (data, response) = try await URLSession.shared.data(from: OpenRouterClient.baseURL.appendingPathComponent("models"))
-        guard let response = response as? HTTPURLResponse else { throw OpenRouterError.invalidResponse }
+        let (data, response) = try await URLSession.shared.data(from: LLMClient.openRouterURL.appendingPathComponent("models"))
+        guard let response = response as? HTTPURLResponse else { throw LLMError.invalidResponse }
         guard (200..<300).contains(response.statusCode) else {
-            throw OpenRouterError.httpStatus(response.statusCode, nil)
+            throw LLMError.httpStatus(response.statusCode, nil)
         }
         let entries = try JSONDecoder().decode(Response.self, from: data).data
         models = entries.compactMap { entry in

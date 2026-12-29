@@ -5,10 +5,11 @@ import Vision
 actor TextRecognizer {
     static let shared = TextRecognizer()
 
-    func recognize(_ image: CGImage, usesLanguageCorrection: Bool = true) async throws -> [VNRecognizedTextObservation] {
+    func recognize(_ image: CGImage, usesLanguageCorrection: Bool = true,
+                   level: VNRequestTextRecognitionLevel = .accurate) async throws -> [VNRecognizedTextObservation] {
         try Task.checkCancellation()
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = level
         request.usesLanguageCorrection = usesLanguageCorrection
         request.automaticallyDetectsLanguage = true
 
