@@ -27,7 +27,7 @@ chat completions, streaming SSE).
     macOS ties the Screen Recording / Accessibility grants to the signature.
 - `scripts/run.sh` = build debug + `open build/Capture.app` (kills a running instance first).
 - `scripts/build-dmg.sh` builds release and packages `Capture.app`, an Applications shortcut,
-  the MIT license, and install instructions in `build/Capture-<version>-<architecture>.dmg`.
+  the Capture license, and install instructions in `build/Capture-<version>-<architecture>.dmg`.
   Verifies the compressed disk image and writes a matching SHA-256 checksum. Packaging does
   not notarize the app; public distribution still needs Developer ID signing and notarization.
 - Bundle id `com.sozay.capture`, `LSUIElement = true` (menu bar only, no Dock icon).

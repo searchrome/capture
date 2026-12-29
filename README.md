@@ -3,7 +3,7 @@
 A native macOS menu bar app for reading, translating, and chatting about what's on your screen.
 Select an area with **⌘⇧6**, then extract text, translate it in place, or open an AI chat.
 
-Built with SwiftUI and AppKit. No third-party dependencies. [MIT licensed](LICENSE).
+Built with SwiftUI and AppKit. No third-party dependencies. [Free for noncommercial use. Commercial license $29.](LICENSE)
 
 ## Features
 
@@ -150,4 +150,6 @@ cover the source layout and debug tools. Report vulnerabilities using [SECURITY.
 
 ## License
 
-Copyright © 2026 Sozay. Released under the [MIT License](LICENSE).
+Capture is free for noncommercial use. Using Capture in a business or for paid client work requires a **$29 commercial license**. See the [license terms](LICENSE).
+
+Earlier versions released under MIT retain their original terms.
